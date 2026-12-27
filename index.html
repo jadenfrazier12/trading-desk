@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trading Desk AI</title>
+  <style>
+    :root {
+      --bg-app: #090a0d;
+      --bg-panel: #0f1116;
+      --bg-card: #151820;
+      --bg-input: #0b0d11;
+      --border: #222630;
+      --border-soft: #1b1f27;
+      --text: #e6edf3;
+      --text-muted: #7d8590;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.12);
+      --green-border: rgba(34, 197, 94, 0.38);
+      --red: #f85149;
+      --amber: #e3b341;
+      --discord: #5865f2;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Header Bar */
+    .topbar {
+      height: 48px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .brand-group { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #22c55e, #15803d);
+      color: #05120a;
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand-title { font-weight: 700; font-size: 13px; line-height: 1.1; }
+    .brand-ver { font-size: 11px; color: var(--text-muted); }
+
+    /* Center Update / Status Banner */
+    .update-banner {
+      flex: 1;
+      max-width: 560px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .update-banner.ready {
+      border-color: var(--green-border);
+      background: var(--green-bg);
+      color: var(--text);
+    }
+    .update-text { display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #484f58; display: inline-block; flex-shrink: 0; }
+    .dot.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot.warn { background: var(--amber); }
+
+    .topbar-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .pill-btn {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-btn:hover { background: #1c212b; border-color: #303642; }
+    .pill-btn.active { border-color: var(--green-border); background: var(--green-bg); color: var(--green); }
+    .pill-btn.green { background: var(--green); color: #05120a; border-color: var(--green); font-weight: 700; }
+    .pill-btn.green:hover { background: #4ade80; }
+    .pill-btn.update-cta {
+      background: linear-gradient(135deg, #fb7185, #fbbf24);
+      color: #1c0f0a;
+      border: none;
+      font-weight: 700;
+      padding: 4px 10px;
+      font-size: 11px;
+    }
+
+    /* Main Workspace */
+    .workspace { flex: 1; display: flex; min-height: 0; }
+
+    /* Left Control Rail */
+    .left-rail {
+      width: 245px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .rail-section {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .rail-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .time-pills { display: flex; gap: 3px; }
+    .time-pill {
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: var(--bg-card);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .time-pill.active { background: var(--green); color: #05120a; font-weight: 700; }
+
+    .usage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .usage-label { font-size: 9px; color: var(--text-muted); text-transform: uppercase; }
+    .usage-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .usage-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+
+    .btn-row { display: flex; gap: 6px; }
+    .btn-sm {
+      flex: 1;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn-sm:hover { background: #1d222c; }
+    .btn-sm.green { background: var(--green); border-color: var(--green); color: #05120a; }
+    .btn-sm.green:hover { background: #4ade80; }
+    .btn-sm.soft-red { background: #f5c2c7; border-color: #f5c2c7; color: #3b0a0f; }
+
+    /* Window Cards */
+    .window-list { display: flex; flex-direction: column; gap: 7px; }
+    .window-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .window-card:hover { border-color: #343b49; }
+    .window-card.active {
+      background: linear-gradient(180deg, rgba(34, 197, 94, 0.14), rgba(34, 197, 94, 0.04));
+      border-color: var(--green-border);
+    }
+    .wc-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; }
+    .wc-title { display: flex; align-items: center; gap: 6px; }
+    .wc-meta { font-size: 10.5px; color: var(--text-muted); margin-top: 4px; display: flex; justify-content: space-between; }
+    .wc-status.ok { color: var(--green); }
+
+    /* Bottom Releases / Updates Card */
+    .rail-footer {
+      margin-top: auto;
+      padding: 12px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: center;
+    }
+    .rail-footer-text { font-size: 11px; color: var(--text-muted); line-height: 1.35; }
+    .btn-releases {
+      background: var(--discord);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-releases:hover { opacity: 0.92; }
+
+    /* Center Stage */
+    .center-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      position: relative;
+      background: var(--bg-app);
+    }
+    .browser-bar {
+      height: 36px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      width: 26px;
+      height: 24px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .nav-btn:hover { background: var(--bg-card); color: var(--text); }
+    .page-chip {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 11px;
+      color: var(--text);
+      font-weight: 500;
+    }
+    .url-input {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      padding: 4px 10px;
+      color: var(--text-muted);
+      font-size: 11px;
+      outline: none;
+    }
+    .url-input:focus { border-color: var(--green-border); color: var(--text); }
+
+    .viewport { flex: 1; position: relative; min-height: 0; }
+    webview { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+    webview.active { display: flex; }
+
+    /* Floating Bot / Copilot Pill (Bottom-Left of Chart) */
+    .floating-pill {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      z-index: 20;
+      background: rgba(15, 17, 22, 0.94);
+      border: 1px solid var(--amber);
+      border-radius: 10px;
+      padding: 9px 11px;
+      width: 235px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .fp-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .fp-badge { color: var(--amber); }
+    .fp-sub { color: #38bdf8; }
+    .fp-actions { display: flex; gap: 6px; }
+
+    /* Right Collapsible Drawer */
+    .right-drawer {
+      width: 355px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex-shrink: 0;
+    }
+    .right-drawer.hidden { display: none; }
+    .drawer-header {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .drawer-actions { display: flex; gap: 5px; }
+
+    .order-panel {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      background: var(--bg-input);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .order-panel.hidden { display: none; }
+    .order-title { font-size: 11px; font-weight: 700; color: var(--text-muted); display: flex; justify-content: space-between; text-transform: uppercase; }
+    .order-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .order-field { display: flex; flex-direction: column; gap: 3px; }
+    .order-field.full { grid-column: 1 / -1; }
+    .order-field label { font-size: 10px; color: var(--text-muted); }
+    .order-field input, .order-field select {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      width: 100%;
+    }
+    .stage-box {
+      background: var(--bg-card);
+      border: 1px solid #d29922;
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 11px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stage-box.visible { display: flex; }
+    .stage-summary { color: var(--amber); font-weight: 600; line-height: 1.35; white-space: pre-wrap; }
+    .stage-actions { display: flex; gap: 6px; }
+    .confirm-buy { background: var(--green); border-color: var(--green); color: #05120a; font-weight: 700; }
+    .confirm-sell { background: var(--red); border-color: var(--red); color: #fff; font-weight: 700; }
+
+    #chat-log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .msg { padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; word-break: break-word; }
+    .msg.user { background: var(--green-bg); border: 1px solid var(--green-border); align-self: flex-end; max-width: 90%; }
+    .msg.ai { background: var(--bg-card); border: 1px solid var(--border); align-self: flex-start; max-width: 96%; }
+
+    .chat-footer { border-top: 1px solid var(--border); display: flex; flex-direction: column; }
+    .chat-options { padding: 7px 10px 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
+    .live-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+    .live-toggle input { accent-color: var(--green); cursor: pointer; }
+    .live-status { font-weight: 700; color: var(--green); }
+    .live-status.off { color: var(--text-muted); }
+    .chat-input { display: flex; gap: 6px; padding: 8px 10px 10px 10px; }
+    .chat-input input {
+      flex: 1;
+      background: var(--bg-input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .chat-input input:focus { border-color: var(--green-border); }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-icon">TD</div>
+      <div>
+        <div class="brand-title">Trading Desk AI</div>
+        <div id="app-version" class="brand-ver">v1.0.0</div>
+      </div>
+    </div>
+
+    <div id="update-banner" class="update-banner">
+      <span class="update-text">
+        <span id="update-dot" class="dot ok"></span>
+        <span id="update-msg">Checking connections &amp; version...</span>
+      </span>
+      <button id="update-action-btn" class="pill-btn update-cta" style="display: none;" onclick="handleUpdateAction()">Restart &amp; Update</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="pill-btn" onclick="checkForUpdates()">Updates</button>
+      <button class="pill-btn" onclick="refreshStatus()"><span id="conn-dot" class="dot"></span> Connections</button>
+      <button id="btn-order-toggle" class="pill-btn" onclick="toggleOrderPanel()">Ticket</button>
+      <button id="btn-drawer-toggle" class="pill-btn active" onclick="toggleRightDrawer()">Copilot</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Left Control Rail -->
+    <aside class="left-rail">
+      <!-- Claude Usage -->
+      <section class="rail-section">
+        <div class="rail-header">
+          <span>Claude Usage</span>
+          <div class="time-pills">
+            <span class="time-pill">1h</span>
+            <span class="time-pill active">24h</span>
+            <span class="time-pill">7d</span>
+            <span class="time-pill">30d</span>
+          </div>
+        </div>
+        <div class="usage-grid">
+          <div>
+            <div class="usage-label">This Session</div>
+            <div id="session-cost" class="usage-val">$0.00</div>
+            <div id="session-calls" class="usage-sub">0 calls · 0 tokens</div>
+          </div>
+          <div>
+            <div class="usage-label">Live Context</div>
+            <div id="rail-live-mode" class="usage-val" style="color: var(--green);">ON</div>
+            <div class="usage-sub">HP · MFFU · Lucid</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bots / Quick API -->
+      <section class="rail-section">
+        <div class="rail-header">
+          <span>Bots &amp; API</span>
+          <button class="btn-sm green" style="flex: 0 0 auto; padding: 3px 9px;" onclick="toggleOrderPanel()">+ Stage Order</button>
+        </div>
+      </section>
+
+      <!-- Copy Trading / Controls -->
+      <section class="rail-section">
+        <div class="rail-header" style="justify-content: center;">
+          <span>Desk Controls</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn-sm soft-red" onclick="clearChat()">Reset</button>
+          <button class="btn-sm green" onclick="loadHyperpropOverview()">+ HP Info</button>
+        </div>
+      </section>
+
+      <!-- Windows -->
+      <section class="rail-section">
+        <div class="rail-header">
+          <span>Window</span>
+          <button class="btn-sm green" style="flex: 0 0 auto; padding: 3px 9px;" onclick="testHyperprop()">Test HP</button>
+        </div>
+
+        <div class="window-list">
+          <div id="card-tv" class="window-card active" onclick="switchTab('tv')">
+            <div class="wc-top">
+              <span class="wc-title"><span class="dot ok"></span> TradingView</span>
+            </div>
+            <div class="wc-meta">
+              <span>MNQ / MES Charts</span>
+              <span class="wc-status ok">Active</span>
+            </div>
+          </div>
+
+          <div id="card-hp" class="window-card" onclick="switchTab('hp')">
+            <div class="wc-top">
+              <span class="wc-title"><span id="dot-hp" class="dot"></span> Hyperprop</span>
+            </div>
+            <div class="wc-meta">
+              <span>Limit / Stop API</span>
+              <span id="lbl-hp" class="wc-status">Off</span>
+            </div>
+          </div>
+
+          <div id="card-mffu" class="window-card" onclick="switchTab('mffu')">
+            <div class="wc-top">
+              <span class="wc-title"><span id="dot-mffu" class="dot"></span> MFFU</span>
+            </div>
+            <div class="wc-meta">
+              <span>EOD Drawdown</span>
+              <span id="lbl-mffu" class="wc-status">Off</span>
+            </div>
+          </div>
+
+          <div id="card-lucid" class="window-card" onclick="switchTab('lucid')">
+            <div class="wc-top">
+              <span class="wc-title"><span id="dot-lucid" class="dot"></span> Lucid Trading</span>
+            </div>
+            <div class="wc-meta">
+              <span>4:45 PM ET Flat</span>
+              <span id="lbl-lucid" class="wc-status">Off</span>
+            </div>
+          </div>
+
+          <div id="card-tvd" class="window-card" onclick="switchTab('tvd')">
+            <div class="wc-top">
+              <span class="wc-title"><span class="dot ok"></span> Tradovate</span>
+            </div>
+            <div class="wc-meta">
+              <span>Web Terminal</span>
+              <span class="wc-status ok">Saved</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Releases Card -->
+      <div class="rail-footer">
+        <div class="rail-footer-text">Get the latest installer or check release notes on GitHub</div>
+        <button class="btn-releases" onclick="openReleases()">Download Latest Release</button>
+      </div>
+    </aside>
+
+    <!-- Center Browser Stage -->
+    <main class="center-stage">
+      <div class="browser-bar">
+        <button class="nav-btn" title="Back" onclick="navBack()">&#8592;</button>
+        <button class="nav-btn" title="Forward" onclick="navForward()">&#8594;</button>
+        <button class="nav-btn" title="Reload Tab" onclick="navReload()">&#8635;</button>
+        <span id="active-page-chip" class="page-chip">TradingView</span>
+        <input id="url-bar" class="url-input" value="https://www.tradingview.com/chart/" onkeydown="if(event.key==='Enter') navigateToUrl()" />
+      </div>
+
+      <div class="viewport">
+        <webview id="wv-tv" class="active" src="https://www.tradingview.com/chart/" partition="persist:tradingview" allowpopups></webview>
+        <webview id="wv-hp" src="https://app.hyperprop.com/sign-in" partition="persist:hyperprop" allowpopups></webview>
+        <webview id="wv-mffu" src="https://myfundedfutures.com/login" partition="persist:mffu" allowpopups></webview>
+        <webview id="wv-lucid" src="https://lucidtrading.com/login" partition="persist:lucid" allowpopups></webview>
+        <webview id="wv-tvd" src="https://trader.tradovate.com" partition="persist:tradovate" allowpopups></webview>
+
+        <!-- Floating Bottom-Left Status Pill -->
+        <div class="floating-pill">
+          <div class="fp-title">
+            <span><span class="fp-badge">DESK</span> · <span class="fp-sub">(AI) Claude Copilot</span></span>
+          </div>
+          <div class="fp-actions">
+            <button class="btn-sm" onclick="cycleTab()">&#8644; Switch</button>
+            <button class="btn-sm green" onclick="toggleRightDrawer()">&#9654; COPILOT</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Collapsible Drawer -->
+    <aside id="right-drawer" class="right-drawer">
+      <div class="drawer-header">
+        <span>Claude Copilot</span>
+        <div class="drawer-actions">
+          <button class="pill-btn" style="padding: 3px 8px; font-size: 11px;" onclick="toggleOrderPanel()">Ticket</button>
+          <button class="pill-btn" style="padding: 3px 8px; font-size: 11px;" onclick="toggleRightDrawer()">Hide</button>
+        </div>
+      </div>
+
+      <!-- Hyperprop 2-Step Order Ticket -->
+      <section id="order-panel" class="order-panel hidden">
+        <div class="order-title">
+          <span>Hyperprop Order Ticket</span>
+          <span style="color: var(--amber);">2-Step Confirm</span>
+        </div>
+
+        <div class="order-grid">
+          <div class="order-field">
+            <label for="ord-symbol">Symbol</label>
+            <input id="ord-symbol" type="text" value="MNQ" oninput="resetStagedOrder()" />
+          </div>
+          <div class="order-field">
+            <label for="ord-qty">Contracts</label>
+            <input id="ord-qty" type="number" min="1" step="1" value="1" oninput="resetStagedOrder()" />
+          </div>
+          <div class="order-field">
+            <label for="ord-side">Side</label>
+            <select id="ord-side" onchange="resetStagedOrder()">
+              <option value="buy">BUY (Long)</option>
+              <option value="sell">SELL (Short)</option>
+            </select>
+          </div>
+          <div class="order-field">
+            <label for="ord-type">Order Type</label>
+            <select id="ord-type" onchange="resetStagedOrder()">
+              <option value="limit">LIMIT</option>
+              <option value="stop">STOP</option>
+            </select>
+          </div>
+          <div class="order-field full">
+            <label for="ord-price">Entry Price (Required)</label>
+            <input id="ord-price" type="number" step="0.25" placeholder="e.g. 21500.25" oninput="resetStagedOrder()" />
+          </div>
+          <div class="order-field">
+            <label for="ord-sl">Stop Loss (Optional)</label>
+            <input id="ord-sl" type="number" step="0.25" placeholder="Optional" oninput="resetStagedOrder()" />
+          </div>
+          <div class="order-field">
+            <label for="ord-tp">Take Profit (Optional)</label>
+            <input id="ord-tp" type="number" step="0.25" placeholder="Optional" oninput="resetStagedOrder()" />
+          </div>
+          <div class="order-field full">
+            <label for="ord-account">Account ID (Optional)</label>
+            <input id="ord-account" type="text" placeholder="Default account if blank" oninput="resetStagedOrder()" />
+          </div>
+        </div>
+
+        <button class="btn-sm green" onclick="stageHyperpropOrder()">1. Stage Order</button>
+
+        <div id="stage-box" class="stage-box">
+          <div id="stage-summary" class="stage-summary"></div>
+          <div class="stage-actions">
+            <button id="confirm-btn" class="btn-sm confirm-buy" onclick="confirmHyperpropOrder()">2. Confirm Live</button>
+            <button class="btn-sm" onclick="resetStagedOrder()">Cancel</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="chat-log"></div>
+
+      <div class="chat-footer">
+        <div class="chat-options">
+          <label class="live-toggle" for="live-context-toggle">
+            <input id="live-context-toggle" type="checkbox" checked onchange="updateLiveToggleLabel()" />
+            <span>Live Account Context</span>
+          </label>
+          <span id="live-status" class="live-status">ON</span>
+        </div>
+        <div class="chat-input">
+          <input id="prompt" placeholder="Ask about setup, sizing, or rules..." onkeydown="if(event.key==='Enter') sendChat()" />
+          <button class="pill-btn green" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const TAB_KEYS = ["tv", "hp", "mffu", "lucid", "tvd"];
+    const TABS = {
+      tv: { name: "TradingView", defaultUrl: "https://www.tradingview.com/chart/" },
+      hp: { name: "Hyperprop", defaultUrl: "https://app.hyperprop.com/sign-in" },
+      mffu: { name: "MFFU", defaultUrl: "https://myfundedfutures.com/login" },
+      lucid: { name: "Lucid", defaultUrl: "https://lucidtrading.com/login" },
+      tvd: { name: "Tradovate", defaultUrl: "https://trader.tradovate.com" }
+    };
+
+    let activeKey = "tv";
+    let stagedOrderPayload = null;
+    let sessionCalls = 0;
+    let sessionTokens = 0;
+    let updateReady = false;
+
+    function getActiveWebview() {
+      return document.getElementById(`wv-${activeKey}`);
+    }
+
+    function switchTab(key) {
+      activeKey = key;
+      for (const k of TAB_KEYS) {
+        document.getElementById(`wv-${k}`).classList.toggle("active", k === key);
+        document.getElementById(`card-${k}`).classList.toggle("active", k === key);
+      }
+      document.getElementById("active-page-chip").textContent = TABS[key].name;
+      const wv = getActiveWebview();
+      try {
+        document.getElementById("url-bar").value = wv.getURL() || TABS[key].defaultUrl;
+      } catch {
+        document.getElementById("url-bar").value = TABS[key].defaultUrl;
+      }
+    }
+
+    function cycleTab() {
+      const nextIdx = (TAB_KEYS.indexOf(activeKey) + 1) % TAB_KEYS.length;
+      switchTab(TAB_KEYS[nextIdx]);
+    }
+
+    for (const k of TAB_KEYS) {
+      const wv = document.getElementById(`wv-${k}`);
+      wv.addEventListener("did-navigate", (e) => {
+        if (k === activeKey) document.getElementById("url-bar").value = e.url;
+      });
+      wv.addEventListener("did-navigate-in-page", (e) => {
+        if (k === activeKey) document.getElementById("url-bar").value = e.url;
+      });
+    }
+
+    function navBack() { const wv = getActiveWebview(); if (wv && wv.canGoBack()) wv.goBack(); }
+    function navForward() { const wv = getActiveWebview(); if (wv && wv.canGoForward()) wv.goForward(); }
+    function navReload() { const wv = getActiveWebview(); if (wv) wv.reload(); }
+    function navigateToUrl() {
+      let url = document.getElementById("url-bar").value.trim();
+      if (!url) return;
+      if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+      getActiveWebview().loadURL(url);
+    }
+
+    function toggleRightDrawer() {
+      const drawer = document.getElementById("right-drawer");
+      drawer.classList.toggle("hidden");
+      document.getElementById("btn-drawer-toggle").classList.toggle("active", !drawer.classList.contains("hidden"));
+    }
+
+    function toggleOrderPanel() {
+      const drawer = document.getElementById("right-drawer");
+      if (drawer.classList.contains("hidden")) toggleRightDrawer();
+      const panel = document.getElementById("order-panel");
+      panel.classList.toggle("hidden");
+      document.getElementById("btn-order-toggle").classList.toggle("active", !panel.classList.contains("hidden"));
+    }
+
+    function updateLiveToggleLabel() {
+      const checked = document.getElementById("live-context-toggle").checked;
+      document.getElementById("live-status").textContent = checked ? "ON" : "OFF";
+      document.getElementById("live-status").classList.toggle("off", !checked);
+      const railMode = document.getElementById("rail-live-mode");
+      railMode.textContent = checked ? "ON" : "OFF";
+      railMode.style.color = checked ? "var(--green)" : "var(--text-muted)";
+    }
+
+    function clearChat() { document.getElementById("chat-log").innerHTML = ""; }
+
+    function addMsg(text, cls) {
+      const log = document.getElementById("chat-log");
+      const div = document.createElement("div");
+      div.className = "msg " + cls;
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function updateUsageEstimate(inputChars, outputChars) {
+      sessionCalls += 1;
+      const estTokens = Math.round((inputChars + outputChars) / 4);
+      sessionTokens += estTokens;
+      const estCost = (sessionTokens / 1_000_000) * 6.0;
+      document.getElementById("session-cost").textContent = `$${estCost.toFixed(2)}`;
+      document.getElementById("session-calls").textContent = `${sessionCalls} calls · ~${sessionTokens} tok`;
+    }
+
+    /* Auto-Updater UI Hooks */
+    async function initUpdaterUI() {
+      if (!window.deskUpdater) return;
+      const ver = await window.deskUpdater.getVersion();
+      document.getElementById("app-version").textContent = `v${ver}`;
+
+      window.deskUpdater.onUpdateStatus(({ status, message }) => {
+        const banner = document.getElementById("update-banner");
+        const msgEl = document.getElementById("update-msg");
+        const btn = document.getElementById("update-action-btn");
+        msgEl.textContent = message;
+
+        if (status === "ready") {
+          updateReady = true;
+          banner.classList.add("ready");
+          btn.style.display = "inline-flex";
+          btn.textContent = "Restart & Update";
+        } else {
+          banner.classList.remove("ready");
+          btn.style.display = "none";
+        }
+      });
+    }
+
+    function checkForUpdates() {
+      if (window.deskUpdater) window.deskUpdater.checkForUpdates();
+    }
+
+    function handleUpdateAction() {
+      if (updateReady && window.deskUpdater) window.deskUpdater.restartToUpdate();
+    }
+
+    function openReleases() {
+      if (window.deskUpdater) window.deskUpdater.openReleasesPage();
+    }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch("/api/status");
+        const s = await res.json();
+        setConn("hp", s.hyperprop);
+        setConn("mffu", s.mffu);
+        setConn("lucid", s.lucid);
+        const activeCount = [s.claude, s.hyperprop, s.mffu, s.lucid].filter(Boolean).length;
+        document.getElementById("conn-dot").classList.toggle("ok", activeCount > 0);
+        if (!updateReady) {
+          document.getElementById("update-msg").textContent =
+            `Desk online · ${activeCount}/4 API connections ready`;
+        }
+      } catch {
+        document.getElementById("update-msg").textContent = "Backend unreachable on 127.0.0.1:8000";
+      }
+    }
+
+    function setConn(key, ok) {
+      const dot = document.getElementById(`dot-${key}`);
+      const lbl = document.getElementById(`lbl-${key}`);
+      if (dot) dot.classList.toggle("ok", ok);
+      if (lbl) {
+        lbl.textContent = ok ? "Ready" : "Off";
+        lbl.classList.toggle("ok", ok);
+      }
+    }
+
+    function buildOrderPayload(confirmFlag) {
+      const symbol = document.getElementById("ord-symbol").value.trim().toUpperCase();
+      const side = document.getElementById("ord-side").value;
+      const order_type = document.getElementById("ord-type").value;
+      const quantity = parseInt(document.getElementById("ord-qty").value, 10);
+      const price = parseFloat(document.getElementById("ord-price").value);
+      const slRaw = document.getElementById("ord-sl").value.trim();
+      const tpRaw = document.getElementById("ord-tp").value.trim();
+      const accountRaw = document.getElementById("ord-account").value.trim();
+
+      if (!symbol) return { error: "Symbol is required." };
+      if (!Number.isInteger(quantity) || quantity < 1) return { error: "Contracts must be at least 1." };
+      if (Number.isNaN(price)) return { error: "Entry Price is required for limit/stop orders." };
+
+      const payload = { symbol, side, order_type, quantity, price, confirm: confirmFlag };
+      if (accountRaw) payload.account_id = accountRaw;
+      if (slRaw !== "" && !Number.isNaN(parseFloat(slRaw))) payload.stop_loss = parseFloat(slRaw);
+      if (tpRaw !== "" && !Number.isNaN(parseFloat(tpRaw))) payload.take_profit = parseFloat(tpRaw);
+      return { payload };
+    }
+
+    function resetStagedOrder() {
+      stagedOrderPayload = null;
+      document.getElementById("stage-box").classList.remove("visible");
+      document.getElementById("stage-summary").textContent = "";
+    }
+
+    async function stageHyperpropOrder() {
+      const built = buildOrderPayload(false);
+      if (built.error) { addMsg(`Order validation error: ${built.error}`, "ai"); return; }
+      try {
+        const res = await fetch("/api/hyperprop/orders/stage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(built.payload)
+        });
+        const data = await res.json();
+        if (!res.ok) { addMsg(`Stage error: ${data.detail}`, "ai"); resetStagedOrder(); return; }
+        stagedOrderPayload = built.payload;
+        const p = built.payload;
+        const extras = [
+          p.stop_loss !== undefined ? `SL ${p.stop_loss}` : null,
+          p.take_profit !== undefined ? `TP ${p.take_profit}` : null,
+          p.account_id ? `Acct ${p.account_id}` : null
+        ].filter(Boolean).join(" | ");
+
+        document.getElementById("stage-summary").textContent =
+          `STAGED: ${p.side.toUpperCase()} ${p.quantity} ${p.symbol} ${p.order_type.toUpperCase()} @ ${p.price}` +
+          (extras ? `\n${extras}` : "");
+        const confirmBtn = document.getElementById("confirm-btn");
+        confirmBtn.className = p.side === "buy" ? "btn-sm confirm-buy" : "btn-sm confirm-sell";
+        document.getElementById("stage-box").classList.add("visible");
+      } catch {
+        addMsg("Network error staging Hyperprop order.", "ai");
+      }
+    }
+
+    async function confirmHyperpropOrder() {
+      if (!stagedOrderPayload) return;
+      const submitPayload = { ...stagedOrderPayload, confirm: true };
+      const confirmBtn = document.getElementById("confirm-btn");
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Submitting...";
+
+      addMsg(
+        `Submitting live Hyperprop order: ${submitPayload.side.toUpperCase()} ${submitPayload.quantity} ${submitPayload.symbol} ${submitPayload.order_type.toUpperCase()} @ ${submitPayload.price}`,
+        "user"
+      );
+
+      try {
+        const res = await fetch("/api/hyperprop/orders/stage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(submitPayload)
+        });
+        const data = await res.json();
+        addMsg(
+          res.ok ? `Order submitted:\n${JSON.stringify(data.result, null, 2)}` : `Submit error: ${data.detail}`,
+          "ai"
+        );
+      } catch {
+        addMsg("Network error submitting Hyperprop order.", "ai");
+      } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "2. Confirm Live";
+        resetStagedOrder();
+      }
+    }
+
+    async function sendChat() {
+      const input = document.getElementById("prompt");
+      const message = input.value.trim();
+      if (!message) return;
+      input.value = "";
+      addMsg(message, "user");
+
+      const includeLiveData = document.getElementById("live-context-toggle").checked;
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message,
+            symbol: TABS[activeKey].name,
+            include_live_data: includeLiveData
+          })
+        });
+        const data = await res.json();
+        const reply = res.ok ? data.reply : `Error: ${data.detail}`;
+        addMsg(reply, "ai");
+        if (res.ok) updateUsageEstimate(message.length + (includeLiveData ? 1200 : 200), reply.length);
+      } catch {
+        addMsg("Network error reaching local backend.", "ai");
+      }
+    }
+
+    async function testHyperprop() {
+      if (document.getElementById("right-drawer").classList.contains("hidden")) toggleRightDrawer();
+      addMsg("Testing Hyperprop session...", "user");
+      const res = await fetch("/api/hyperprop/test", { method: "POST" });
+      const data = await res.json();
+      addMsg(res.ok ? `Hyperprop HTTP ${data.status_code}: ${data.response}` : `Error: ${data.detail}`, "ai");
+    }
+
+    async function loadHyperpropOverview() {
+      if (document.getElementById("right-drawer").classList.contains("hidden")) toggleRightDrawer();
+      addMsg("Fetching Hyperprop account overview...", "user");
+      const res = await fetch("/api/hyperprop/overview");
+      const data = await res.json();
+      addMsg(res.ok ? JSON.stringify(data, null, 2) : `Error: ${data.detail}`, "ai");
+    }
+
+    initUpdaterUI();
+    refreshStatus();
+  </script>
+</body>
+</html>
